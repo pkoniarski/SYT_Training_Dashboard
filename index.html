@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SYT Training Dashboard Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background: #f4f6f9;
+    color: #1f2937;
+  }
+
+  /* ===== SPLASH ===== */
+  .splash {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    background: linear-gradient(135deg, #003f87 0%, #1e3a8a 50%, #ce1126 100%);
+  }
+  .splash-card {
+    background: white;
+    width: 100%;
+    max-width: 640px;
+    border-radius: 16px;
+    padding: 40px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  }
+  .splash-card h1 {
+    margin: 0 0 8px 0;
+    font-size: 28px;
+    color: #003f87;
+  }
+  .splash-card .tag {
+    display: inline-block;
+    background: #ce1126;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+  .splash-card p.lead {
+    color: #4b5563;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 0 0 24px 0;
+  }
+
+  .dropzone {
+    display: block;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 40px 24px;
+    text-align: center;
+    background: #f9fafb;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: #003f87;
+    background: #eff6ff;
+  }
+  .dropzone .icon {
+    font-size: 42px;
+    color: #003f87;
+    margin-bottom: 8px;
+  }
+  .dropzone .primary {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 4px;
+  }
+  .dropzone .secondary {
+    font-size: 13px;
+    color: #6b7280;
+  }
+  .dropzone input[type="file"] { display: none; }
+
+  .helper {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: #fefce8;
+    border-left: 3px solid #f59e0b;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #713f12;
+    line-height: 1.5;
+  }
+  .helper strong { color: #78350f; }
+
+  .err {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #fef2f2;
+    border-left: 3px solid #ce1126;
+    border-radius: 4px;
+    font-size: 13px;
+    color: #7f1d1d;
+    display: none;
+  }
+  .err.show { display: block; }
+
+  .footer-note {
+    margin-top: 24px;
+    font-size: 12px;
+    color: #9ca3af;
+    text-align: center;
+  }
+
+  /* ===== DASHBOARD ===== */
+  .dash { display: none; padding: 24px; }
+  .dash.show { display: block; }
+
+  .toolbar {
+    max-width: 1100px;
+    margin: 0 auto 16px auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar .left { font-size: 14px; color: #6b7280; }
+  .toolbar button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: #ce1126; color: white; }
+  .btn-primary:hover { background: #a30e1e; }
+  .btn-secondary { background: white; color: #374151; border: 1px solid #d1d5db !important; }
+  .btn-secondary:hover { background: #f3f4f6; }
+
+  .report {
+    max-width: 1100px;
+    margin: 0 auto;
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+
+  .report header.head {
+    background: linear-gradient(135deg, #003f87 0%, #ce1126 100%);
+    color: white;
+    padding: 24px 28px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+  .report header.head h1 { margin: 0 0 4px 0; font-size: 24px; }
+  .report header.head .subtitle { opacity: 0.9; font-size: 14px; }
+  .report header.head .meta { margin-top: 10px; font-size: 12px; opacity: 0.85; }
+
+  .syt-banner {
+    background: linear-gradient(135deg, #ce1126 0%, #8b0000 100%);
+    color: white;
+    padding: 16px 22px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .syt-banner .icon { font-size: 32px; flex-shrink: 0; }
+  .syt-banner h2 { margin: 0 0 3px 0; font-size: 17px; }
+  .syt-banner p { margin: 0; opacity: 0.95; font-size: 13px; line-height: 1.5; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi {
+    background: #f9fafb;
+    border-radius: 8px;
+    padding: 14px;
+    border-left: 4px solid #003f87;
+  }
+  .kpi.highlight { border-left-color: #ce1126; background: #fff5f5; }
+  .kpi.good { border-left-color: #16a34a; background: #f0fdf4; }
+  .kpi.warn { border-left-color: #f59e0b; background: #fffbeb; }
+  .kpi .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  .kpi .value { font-size: 24px; font-weight: 700; margin-top: 2px; color: #111827; }
+  .kpi .sub { font-size: 11px; color: #6b7280; margin-top: 1px; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+  .card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .card.wide { grid-column: 1 / -1; }
+  .card h3 {
+    margin: 0 0 2px 0;
+    font-size: 13px;
+    color: #111827;
+    font-weight: 600;
+  }
+  .card .desc { font-size: 11px; color: #6b7280; margin-bottom: 10px; }
+  .chart-wrap { position: relative; height: 220px; }
+  .chart-wrap.tall { height: 320px; }
+
+  .insights {
+    background: #f9fafb;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 4px;
+  }
+  .insights h3 { margin: 0 0 10px 0; font-size: 14px; color: #111827; }
+  .insights ul { margin: 0; padding-left: 18px; }
+  .insights li { margin-bottom: 6px; font-size: 12px; color: #374151; line-height: 1.5; }
+  .insights strong { color: #ce1126; }
+
+  .branding {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 10px;
+    color: #9ca3af;
+  }
+
+  /* Hover panel */
+  .hover-panel {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #e5e7eb;
+  }
+  .hover-panel-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .hover-panel-header > span:first-child {
+    font-weight: 600;
+    font-size: 14px;
+    color: #111827;
+  }
+  .hover-hint { font-size: 12px; color: #6b7280; }
+  .hover-buckets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .hover-bucket {
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: #f9fafb;
+    border-left: 3px solid #d1d5db;
+    min-height: 60px;
+  }
+  .hover-bucket.b60 { border-left-color: #ce1126; background: #fff5f5; }
+  .hover-bucket.b180 { border-left-color: #f59e0b; background: #fffbeb; }
+  .hover-bucket.b365 { border-left-color: #16a34a; background: #f0fdf4; }
+  .hover-bucket.bExpired { border-left-color: #7f1d1d; background: #fef2f2; }
+  .hover-bucket .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #4b5563;
+    margin-bottom: 6px;
+  }
+  .hover-bucket .head .count { font-size: 13px; }
+  .hover-bucket .copy-btn {
+    background: white;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    color: #374151;
+    transition: all 0.15s;
+  }
+  .hover-bucket .copy-btn:hover { background: #f3f4f6; border-color: #9ca3af; }
+  .hover-bucket .copy-btn.copied { background: #16a34a; color: white; border-color: #16a34a; }
+  .hover-bucket .copy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .hover-bucket .msg-btn {
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #78350f;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-left: 4px;
+    transition: all 0.15s;
+    display: none;
+  }
+  .hover-bucket .msg-btn.show { display: inline-block; animation: fadeIn 0.25s ease-out; }
+  .hover-bucket .msg-btn:hover { background: #fde68a; border-color: #d97706; }
+  .hover-bucket .msg-btn.copied { background: #16a34a; color: white; border-color: #16a34a; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: translateY(0); } }
+  .hover-bucket .btn-row { display: flex; gap: 4px; align-items: center; }
+
+  /* Quick contact lists */
+  .contact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .contact-card {
+    background: #f9fafb;
+    border-radius: 6px;
+    padding: 12px 14px;
+    border-left: 3px solid #003f87;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .contact-card.troop { border-left-color: #003f87; }
+  .contact-card.pack  { border-left-color: #f4c430; background: #fffdf5; }
+  .contact-card .label-block { display: flex; flex-direction: column; }
+  .contact-card .label-block .role { font-size: 13px; font-weight: 600; color: #111827; }
+  .contact-card .label-block .count { font-size: 11px; color: #6b7280; }
+  .contact-card .btn-row { display: flex; gap: 6px; align-items: center; }
+  .contact-card .copy-btn,
+  .contact-card .msg-btn {
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid #d1d5db;
+  }
+  .contact-card .copy-btn { background: white; color: #374151; }
+  .contact-card .copy-btn:hover { background: #f3f4f6; border-color: #9ca3af; }
+  .contact-card .copy-btn.copied { background: #16a34a; color: white; border-color: #16a34a; }
+  .contact-card .copy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .contact-card .msg-btn {
+    background: #fef3c7; color: #78350f; border-color: #f59e0b;
+    display: none;
+  }
+  .contact-card .msg-btn.show { display: inline-block; animation: fadeIn 0.25s ease-out; }
+  .contact-card .msg-btn:hover { background: #fde68a; border-color: #d97706; }
+  .contact-card .msg-btn.copied { background: #16a34a; color: white; border-color: #16a34a; }
+  @media (max-width: 800px) {
+    .contact-grid { grid-template-columns: 1fr; }
+  }
+  .hover-bucket .people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .hover-bucket .people li {
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.04);
+    line-height: 1.3;
+  }
+  .hover-bucket .people li:last-child { border-bottom: none; }
+  .hover-bucket .people .name { font-weight: 500; color: #111827; }
+  .hover-bucket .people .email { color: #6b7280; font-size: 11px; word-break: break-all; }
+  .hover-bucket .empty { font-size: 12px; color: #9ca3af; font-style: italic; }
+  @media (max-width: 800px) {
+    .hover-buckets { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 800px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash" class="splash">
+  <div class="splash-card">
+    <span class="tag">SYT Aging Report</span>
+    <h1>Safeguarding Youth Training Dashboard</h1>
+    <p class="lead">
+      Upload your district's <strong>SYT Aging Report</strong> CSV and we'll generate a printable
+      dashboard with charts, expiration timelines, and unit-by-unit breakdowns. You can download
+      the result as a PDF to share or file.
+    </p>
+
+    <label class="dropzone" id="drop">
+      <div class="icon">&#8682;</div>
+      <div class="primary">Drop your CSV file here</div>
+      <div class="secondary">or click to browse &mdash; .csv files only</div>
+      <input type="file" id="fileInput" accept=".csv,text/csv">
+    </label>
+
+    <div class="helper">
+      <strong>Expected file:</strong> the standard Scouting America "Safeguarding Youth Training Aging Report"
+      CSV exported from my.scouting.org. Works with any council or district. Files are processed
+      entirely in your browser &mdash; nothing is uploaded.
+    </div>
+
+    <div class="err" id="err"></div>
+
+    <div class="footer-note">
+      Designed for Scouting America units &middot; Compatible with any district's SYT Aging Report
+    </div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dash" class="dash">
+  <div class="toolbar">
+    <div class="left" id="fileMeta"></div>
+    <div>
+      <button class="btn-secondary" id="resetBtn">&larr; New CSV</button>
+      <button class="btn-primary" id="pdfBtn">&#8681; Download PDF</button>
+    </div>
+  </div>
+
+  <div class="report" id="report">
+    <header class="head">
+      <h1 id="rptTitle">Safeguarding Youth Training (SYT) Dashboard</h1>
+      <div class="subtitle" id="rptSubtitle">&mdash;</div>
+      <div class="meta" id="rptMeta">&mdash;</div>
+    </header>
+
+    <div class="syt-banner">
+      <div class="icon">&#9888;</div>
+      <div>
+        <h2>SYT Training Spotlight</h2>
+        <p id="bannerText">&mdash;</p>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi good">
+        <div class="label">SYT Current</div>
+        <div class="value" id="kpi1">&mdash;</div>
+        <div class="sub" id="kpi1sub">&mdash;</div>
+      </div>
+      <div class="kpi highlight">
+        <div class="label">Expiring &le; 60 Days</div>
+        <div class="value" id="kpi2">&mdash;</div>
+        <div class="sub" id="kpi2sub">&mdash;</div>
+      </div>
+      <div class="kpi warn">
+        <div class="label">Expiring 61-180 Days</div>
+        <div class="value" id="kpi3">&mdash;</div>
+        <div class="sub" id="kpi3sub">&mdash;</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Expiring 181+ Days</div>
+        <div class="value" id="kpi4">&mdash;</div>
+        <div class="sub" id="kpi4sub">&mdash;</div>
+      </div>
+    </div>
+
+    <div class="card wide" style="margin-bottom: 18px;">
+      <h3>Quick Contact Lists</h3>
+      <div class="desc">Copy emails for key leadership roles across all units &mdash; great for council-wide reminders</div>
+      <div class="contact-grid" id="contactGrid"></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Adults by Unit Type</h3>
+        <div class="desc">Distribution across program types</div>
+        <div class="chart-wrap"><canvas id="unitTypePie"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>SYT Currency Status</h3>
+        <div class="desc">Active certifications</div>
+        <div class="chart-wrap"><canvas id="sytPie"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>SYT Expiration Timeline</h3>
+        <div class="desc">When certifications lapse</div>
+        <div class="chart-wrap"><canvas id="expPie"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card wide" style="margin-bottom: 18px;">
+      <h3>Registered Adults per Unit</h3>
+      <div class="desc">Unit size across the district</div>
+      <div class="chart-wrap tall"><canvas id="unitBar"></canvas></div>
+    </div>
+
+    <div class="card wide" style="margin-bottom: 18px;">
+      <h3>SYT Expiration Aging by Unit</h3>
+      <div class="desc">Hover any unit to see who's in each bucket and copy their emails &mdash; red segments need renewal within 60 days</div>
+      <div class="chart-wrap tall"><canvas id="agingStack"></canvas></div>
+      <div class="hover-panel" id="hoverPanel">
+        <div class="hover-panel-header">
+          <span id="hoverUnitName">Hover a unit above</span>
+          <span class="hover-hint" id="hoverHint">to see scouter names and emails per bucket</span>
+        </div>
+        <div class="hover-buckets" id="hoverBuckets"></div>
+      </div>
+    </div>
+
+    <div class="insights">
+      <h3>Key SYT Training Insights</h3>
+      <ul id="insightsList"></ul>
+    </div>
+
+    <div class="branding">
+      Generated with SYT Dashboard Generator &middot; <span id="genDate"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== STATE ==========
+let charts = [];
+
+// ========== UI WIRING ==========
+const splash = document.getElementById('splash');
+const dash = document.getElementById('dash');
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const errBox = document.getElementById('err');
+const resetBtn = document.getElementById('resetBtn');
+const pdfBtn = document.getElementById('pdfBtn');
+
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', (e) => {
+  e.preventDefault();
+  drop.classList.remove('drag');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+resetBtn.addEventListener('click', () => {
+  charts.forEach(c => c.destroy());
+  charts = [];
+  fileInput.value = '';
+  dash.classList.remove('show');
+  splash.style.display = 'flex';
+  errBox.classList.remove('show');
+});
+
+pdfBtn.addEventListener('click', () => {
+  const el = document.getElementById('report');
+  const orgName = (document.getElementById('rptSubtitle').textContent || 'SYT_Report')
+                    .replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '');
+  const filename = `SYT_Dashboard_${orgName || 'Report'}.pdf`;
+  pdfBtn.disabled = true;
+  pdfBtn.textContent = 'Generating...';
+  html2pdf().from(el).set({
+    margin: 8,
+    filename: filename,
+    image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  }).save().then(() => {
+    pdfBtn.disabled = false;
+    pdfBtn.innerHTML = '&#8681; Download PDF';
+  });
+});
+
+// ========== FILE HANDLING ==========
+function showErr(msg) {
+  errBox.textContent = msg;
+  errBox.classList.add('show');
+}
+
+function handleFile(file) {
+  errBox.classList.remove('show');
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    showErr('Please upload a .csv file.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      processCSV(e.target.result, file.name);
+    } catch (err) {
+      console.error(err);
+      showErr('Could not parse this file: ' + err.message);
+    }
+  };
+  reader.onerror = () => showErr('Could not read file.');
+  reader.readAsText(file);
+}
+
+// ========== CSV PROCESSING ==========
+function processCSV(text, fileName) {
+  // Extract metadata header rows (Report:, Council:, Organization Name:, Date Report Generated:)
+  const lines = text.split(/\r?\n/);
+  const meta = { report: '', council: '', org: '', generatedBy: '', generatedDate: '' };
+  let dataStart = -1;
+
+  for (let i = 0; i < Math.min(lines.length, 30); i++) {
+    const line = lines[i];
+    if (line.startsWith('Report:')) meta.report = line.replace('Report:', '').trim();
+    else if (line.startsWith('Council:')) meta.council = line.replace('Council:', '').trim();
+    else if (line.startsWith('Organization Name:')) meta.org = line.replace('Organization Name:', '').trim();
+    else if (line.startsWith('Report Generated By:')) meta.generatedBy = line.replace('Report Generated By:', '').trim();
+    else if (line.startsWith('Date Report Generated:')) meta.generatedDate = line.replace('Date Report Generated:', '').trim();
+
+    // The header row contains "district" and "unittype"
+    const stripped = line.replace(/^\.+/, '').trim();
+    if (stripped.startsWith('district,unittype') || /^"?district"?,/i.test(stripped)) {
+      dataStart = i;
+      // Re-strip leading dots from the header line
+      lines[i] = stripped;
+      break;
+    }
+  }
+
+  if (dataStart === -1) {
+    throw new Error('Could not find header row. Expected a row starting with "district,unittype...". Make sure this is an SYT Aging Report CSV.');
+  }
+
+  // Use Papa Parse on the data section
+  const csvText = lines.slice(dataStart).filter(l => l.trim()).join('\n');
+  const result = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+  const rows = result.data.filter(r => r.district || r.firstname || r.lastname);
+
+  if (rows.length === 0) {
+    throw new Error('No data rows found in CSV.');
+  }
+
+  // Determine "today" — use the report generated date if available, else now
+  let today = new Date();
+  if (meta.generatedDate) {
+    const parsed = parseDate(meta.generatedDate);
+    if (parsed) today = parsed;
+  }
+
+  // Compute statistics
+  const stats = computeStats(rows, today);
+  renderDashboard(stats, meta, fileName);
+}
+
+function parseDate(s) {
+  if (!s) return null;
+  const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!m) return null;
+  return new Date(parseInt(m[3]), parseInt(m[1]) - 1, parseInt(m[2]));
+}
+
+function personId(r) {
+  // Prefer member ID; fall back to a name-based key
+  if (r.memberid && r.memberid.trim()) return 'm:' + r.memberid.trim();
+  return 'n:' + ((r.firstname || '') + '|' + (r.middlename || '') + '|' + (r.lastname || '')).toLowerCase().trim();
+}
+
+function dedupeRows(rawRows) {
+  // Pass 1: collect IDs of people who have at least one unit-assigned row
+  const unitAssignedIds = new Set();
+  rawRows.forEach(r => {
+    if ((r.unittype || '').trim()) unitAssignedIds.add(personId(r));
+  });
+
+  // Pass 2: drop blank-unit rows for anyone already counted at a unit;
+  // also dedupe blank-unit rows so a person with multiple district positions counts once.
+  const seenDistrict = new Set();
+  return rawRows.filter(r => {
+    const id = personId(r);
+    const hasUnit = !!(r.unittype || '').trim();
+    if (hasUnit) return true;
+    if (unitAssignedIds.has(id)) return false;
+    if (seenDistrict.has(id)) return false;
+    seenDistrict.add(id);
+    return true;
+  });
+}
+
+function computeStats(rawRows, today) {
+  const rows = dedupeRows(rawRows);
+
+  // Headline total = unique adults (each person counted once district-wide)
+  const everyone = new Set();
+  rows.forEach(r => everyone.add(personId(r)));
+  const total = everyone.size;
+  const droppedCount = rawRows.length - total;
+
+  // SYT currency by unique person
+  const currentIds = new Set();
+  rows.forEach(r => {
+    if ((r.isyptcurrent2 || '').toUpperCase() === 'YES') currentIds.add(personId(r));
+  });
+  const sytCurrent = currentIds.size;
+  const sytNotCurrent = total - sytCurrent;
+
+  // Unit types — count each person once per unit type
+  const unitTypeCounts = {};
+  const seenByType = {};
+  rows.forEach(r => {
+    const t = (r.unittype || '').trim() || 'District / At-Large';
+    if (!seenByType[t]) seenByType[t] = new Set();
+    const id = personId(r);
+    if (seenByType[t].has(id)) return;
+    seenByType[t].add(id);
+    unitTypeCounts[t] = (unitTypeCounts[t] || 0) + 1;
+  });
+
+  // Per-unit aggregates — dedupe by personId within each unit so adults with
+  // multiple positions in the same unit (e.g. Scoutmaster + Merit Badge Counselor)
+  // are only counted and listed once.
+  const units = {};
+  const seenInUnit = new Map();
+  rows.forEach(r => {
+    const ut = (r.unittype || '').trim();
+    const un = (r.unitnumber || '').trim();
+    const key = ut ? `${ut} ${un}` : 'District / At-Large';
+    if (!seenInUnit.has(key)) seenInUnit.set(key, new Set());
+    const seen = seenInUnit.get(key);
+    const id = personId(r);
+    if (seen.has(id)) return; // already counted in this unit
+    seen.add(id);
+    if (!units[key]) {
+      units[key] = {
+        unit: key, type: ut || 'District / At-Large',
+        total: 0, b60: 0, b180: 0, b365: 0, bExpired: 0,
+        people: { b60: [], b180: [], b365: [], bExpired: [] }
+      };
+    }
+    units[key].total++;
+    const person = {
+      first: (r.firstname || '').trim(),
+      last: (r.lastname || '').trim(),
+      email: (r.emailaddress || '').trim(),
+      expires: (r.yptexpirationdatec || '').trim()
+    };
+    const exp = parseDate(r.yptexpirationdatec);
+    if (exp) {
+      const days = Math.floor((exp - today) / (1000 * 60 * 60 * 24));
+      if (days < 0)        { units[key].bExpired++; units[key].people.bExpired.push(person); }
+      else if (days <= 60) { units[key].b60++;     units[key].people.b60.push(person); }
+      else if (days <= 180){ units[key].b180++;    units[key].people.b180.push(person); }
+      else                 { units[key].b365++;    units[key].people.b365.push(person); }
+    }
+  });
+
+  // Sort by total descending
+  const unitList = Object.values(units).sort((a, b) => b.total - a.total);
+
+  // Overall expiration buckets — count each person once district-wide
+  const exp = { expired: 0, b60: 0, b180: 0, b365: 0 };
+  const seenForExp = new Set();
+  rows.forEach(r => {
+    const id = personId(r);
+    if (seenForExp.has(id)) return;
+    seenForExp.add(id);
+    const d = parseDate(r.yptexpirationdatec);
+    if (!d) return;
+    const days = Math.floor((d - today) / (1000 * 60 * 60 * 24));
+    if (days < 0)        exp.expired++;
+    else if (days <= 60) exp.b60++;
+    else if (days <= 180)exp.b180++;
+    else                 exp.b365++;
+  });
+
+  // Identify top urgent units
+  const urgentTop = unitList
+    .filter(u => u.b60 > 0)
+    .sort((a, b) => b.b60 - a.b60)
+    .slice(0, 3);
+
+  // Leadership groups for quick contact lists (deduped by personId)
+  const positionFilters = {
+    scoutmasters:  r => /^scoutmaster$/i.test((r.positionname || '').trim()),
+    troopChairs:   r => /^committee chair(man|person|woman)?$/i.test((r.positionname || '').trim()) && /troop/i.test(r.unittype || ''),
+    cubmasters:    r => /^cubmaster$/i.test((r.positionname || '').trim()),
+    packChairs:    r => /^committee chair(man|person|woman)?$/i.test((r.positionname || '').trim()) && /pack/i.test(r.unittype || '')
+  };
+  const groups = {};
+  Object.entries(positionFilters).forEach(([key, filter]) => {
+    const seen = new Set();
+    const people = [];
+    rows.filter(filter).forEach(r => {
+      const id = personId(r);
+      if (seen.has(id)) return;
+      seen.add(id);
+      people.push({
+        first: (r.firstname || '').trim(),
+        last:  (r.lastname  || '').trim(),
+        email: (r.emailaddress || '').trim(),
+        unit:  (r.unittype && r.unitnumber) ? `${r.unittype.trim()} ${r.unitnumber.trim()}` : ''
+      });
+    });
+    groups[key] = people;
+  });
+
+  return { total, sytCurrent, sytNotCurrent, unitTypeCounts, unitList, exp, urgentTop, today, droppedCount, groups };
+}
+
+// ========== DASHBOARD RENDERING ==========
+function renderDashboard(s, meta, fileName) {
+  splash.style.display = 'none';
+  dash.classList.add('show');
+
+  document.getElementById('fileMeta').textContent = `Source: ${fileName} · ${s.total} adults · ${s.unitList.length} units${s.droppedCount ? ' · ' + s.droppedCount + ' duplicate row' + (s.droppedCount === 1 ? '' : 's') + ' merged' : ''}`;
+  document.getElementById('rptTitle').textContent = 'Safeguarding Youth Training (SYT) Dashboard';
+  document.getElementById('rptSubtitle').textContent = `${meta.org || 'District'} ${meta.council ? '— ' + meta.council : ''}`;
+  document.getElementById('rptMeta').textContent =
+    `${meta.generatedDate ? 'Report generated ' + meta.generatedDate + ' · ' : ''}${s.total} registered adults · ${s.unitList.length} units`;
+  document.getElementById('genDate').textContent = new Date().toLocaleDateString();
+
+  // Banner
+  const pctCurrent = s.total ? Math.round((s.sytCurrent / s.total) * 100) : 0;
+  const pct60 = s.total ? Math.round((s.exp.b60 / s.total) * 100) : 0;
+  let banner = `<strong>${pctCurrent}% of all ${s.total} registered adults currently hold valid SYT certification</strong>`;
+  if (s.sytNotCurrent > 0) banner += ` (${s.sytNotCurrent} are not current).`;
+  else banner += '.';
+  if (s.exp.b60 > 0) banner += ` ${s.exp.b60} adults (${pct60}%) have training that expires within the next 60 days and should be prioritized for renewal.`;
+  document.getElementById('bannerText').innerHTML = banner;
+
+  // KPIs
+  document.getElementById('kpi1').textContent = `${s.sytCurrent} / ${s.total}`;
+  document.getElementById('kpi1sub').textContent = `${pctCurrent}% compliance`;
+  document.getElementById('kpi2').textContent = s.exp.b60 + (s.exp.expired > 0 ? ` (+${s.exp.expired} expired)` : '');
+  document.getElementById('kpi2sub').textContent = `${pct60}% — renew now`;
+  document.getElementById('kpi3').textContent = s.exp.b180;
+  document.getElementById('kpi3sub').textContent = `${s.total ? Math.round(s.exp.b180/s.total*100) : 0}% — plan ahead`;
+  document.getElementById('kpi4').textContent = s.exp.b365;
+  document.getElementById('kpi4sub').textContent = `${s.total ? Math.round(s.exp.b365/s.total*100) : 0}% — healthy buffer`;
+
+  // Insights
+  const insights = [];
+  insights.push(`<strong>District-wide SYT compliance is at ${pctCurrent}%</strong> — ${s.sytCurrent} of the ${s.total} registered adults have current Safeguarding Youth Training.`);
+  if (s.exp.b60 > 0) {
+    const tops = s.urgentTop.map(u => `${u.unit} (${u.b60})`).join(', ');
+    insights.push(`<strong>${s.exp.b60} adults need renewal within 60 days.</strong> Largest cohorts: ${tops}.`);
+  }
+  if (s.unitList.length > 0) {
+    const top3 = s.unitList.slice(0, 3).map(u => `${u.unit} (${u.total})`).join(', ');
+    insights.push(`<strong>Largest units:</strong> ${top3}.`);
+  }
+  const tDist = Object.entries(s.unitTypeCounts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, c]) => `${c} in ${t}${c === 1 ? '' : 's'} (${Math.round(c/s.total*100)}%)`).join(', ');
+  insights.push(`<strong>Unit type distribution:</strong> ${tDist}.`);
+  if (s.exp.expired === 0 && s.sytNotCurrent === 0) {
+    insights.push(`<strong>No adults are out of compliance and no certifications are already expired</strong> — the district is in excellent standing.`);
+  }
+  if (s.exp.b60 > 0) {
+    insights.push(`<strong>Priority action:</strong> Send SYT renewal reminders to adults with expirations in the next 60 days to maintain currency.`);
+  }
+  document.getElementById('insightsList').innerHTML = insights.map(i => `<li>${i}</li>`).join('');
+
+  // Quick contact lists
+  renderContactGrid(s);
+
+  // Charts
+  charts.forEach(c => c.destroy());
+  charts = [];
+  drawCharts(s);
+}
+
+// ========== QUICK CONTACT GRID ==========
+function renderContactGrid(s) {
+  const order = ['scoutmasters', 'troopChairs', 'cubmasters', 'packChairs'];
+  const html = order.map(key => {
+    const people = s.groups[key] || [];
+    const emails = people.map(p => p.email).filter(Boolean);
+    const meta = groupLabels[key];
+    const countLabel = `${people.length} ${people.length === 1 ? 'person' : 'people'}` +
+                       (emails.length !== people.length ? ` · ${emails.length} with email` : '');
+    return `
+      <div class="contact-card ${meta.cls}" data-group="${key}">
+        <div class="label-block">
+          <div class="role">${meta.name}</div>
+          <div class="count">${countLabel}</div>
+        </div>
+        <div class="btn-row">
+          <button class="copy-btn" data-emails="${escapeAttr(emails.join(', '))}" ${emails.length === 0 ? 'disabled' : ''}>
+            ${emails.length === 0 ? 'No emails' : 'Copy emails?'}
+          </button>
+          <button class="msg-btn" data-group="${key}" title="Copy a pre-written message body">Copy message?</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  const grid = document.getElementById('contactGrid');
+  grid.innerHTML = html;
+
+  function flashCopied(btn, finalLabel) {
+    btn.classList.add('copied');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = finalLabel; }, 1500);
+  }
+  function copyText(text, btn, finalLabel) {
+    return navigator.clipboard.writeText(text).then(() => flashCopied(btn, finalLabel)).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); flashCopied(btn, finalLabel); }
+      catch (_) { btn.textContent = 'Copy failed'; }
+      document.body.removeChild(ta);
+    });
+  }
+
+  grid.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const emails = btn.getAttribute('data-emails');
+      if (!emails) return;
+      copyText(emails, btn, 'Copy emails?').then(() => {
+        const card = btn.closest('.contact-card');
+        const msgBtn = card && card.querySelector('.msg-btn');
+        if (msgBtn) msgBtn.classList.add('show');
+      });
+    });
+  });
+
+  grid.querySelectorAll('.msg-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const key = btn.getAttribute('data-group');
+      const tpl = leadershipMessages[key];
+      if (!tpl) return;
+      copyText(tpl(), btn, 'Copy message?');
+    });
+  });
+}
+
+function drawCharts(s) {
+  const BLUE = '#003f87', RED = '#ce1126', GOLD = '#f4c430', GREEN = '#16a34a',
+        NAVY = '#1e3a8a', AMBER = '#f59e0b', GRAY = '#9ca3af';
+
+  // 1) Unit type pie
+  const utLabels = Object.keys(s.unitTypeCounts).sort((a, b) => s.unitTypeCounts[b] - s.unitTypeCounts[a]);
+  const utData = utLabels.map(l => s.unitTypeCounts[l]);
+  const utColors = utLabels.map(l => {
+    if (/troop/i.test(l)) return BLUE;
+    if (/pack/i.test(l)) return GOLD;
+    if (/crew/i.test(l)) return GREEN;
+    if (/ship/i.test(l)) return '#0ea5e9';
+    if (/post/i.test(l)) return '#7c3aed';
+    if (/club/i.test(l)) return '#db2777';
+    return NAVY;
+  });
+  charts.push(new Chart(document.getElementById('unitTypePie'), {
+    type: 'pie',
+    data: {
+      labels: utLabels.map((l, i) => `${l} (${utData[i]})`),
+      datasets: [{ data: utData, backgroundColor: utColors, borderColor: 'white', borderWidth: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 10 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => `${c.label}: ${(c.parsed/s.total*100).toFixed(1)}%` } }
+      }
+    }
+  }));
+
+  // 2) SYT currency doughnut
+  charts.push(new Chart(document.getElementById('sytPie'), {
+    type: 'doughnut',
+    data: {
+      labels: [`Current (${s.sytCurrent})`, `Not current (${s.sytNotCurrent})`],
+      datasets: [{
+        data: [s.sytCurrent, s.sytNotCurrent || 0.0001],
+        backgroundColor: [GREEN, '#e5e7eb'],
+        borderColor: 'white',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 10 }, boxWidth: 12 } }
+      }
+    },
+    plugins: [{
+      id: 'centerText',
+      beforeDraw(chart) {
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+        ctx.save();
+        const cx = (chartArea.left + chartArea.right) / 2;
+        const cy = (chartArea.top + chartArea.bottom) / 2;
+        const pct = s.total ? Math.round(s.sytCurrent / s.total * 100) : 0;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = pct === 100 ? GREEN : (pct >= 90 ? AMBER : RED);
+        ctx.font = 'bold 28px -apple-system, sans-serif';
+        ctx.fillText(pct + '%', cx, cy - 8);
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '11px -apple-system, sans-serif';
+        ctx.fillText('SYT Current', cx, cy + 12);
+        ctx.restore();
+      }
+    }]
+  }));
+
+  // 3) Expiration timeline pie
+  const expLabels = [];
+  const expData = [];
+  const expColors = [];
+  if (s.exp.expired > 0) { expLabels.push(`Expired (${s.exp.expired})`); expData.push(s.exp.expired); expColors.push('#7f1d1d'); }
+  expLabels.push(`≤ 60 days (${s.exp.b60})`); expData.push(s.exp.b60); expColors.push(RED);
+  expLabels.push(`61-180 days (${s.exp.b180})`); expData.push(s.exp.b180); expColors.push(GOLD);
+  expLabels.push(`181-365 days (${s.exp.b365})`); expData.push(s.exp.b365); expColors.push(GREEN);
+  charts.push(new Chart(document.getElementById('expPie'), {
+    type: 'pie',
+    data: { labels: expLabels, datasets: [{ data: expData, backgroundColor: expColors, borderColor: 'white', borderWidth: 2 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 8, font: { size: 10 }, boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => `${c.label}: ${(c.parsed/s.total*100).toFixed(1)}%` } }
+      }
+    }
+  }));
+
+  // 4) Unit size bar
+  const unitColor = (u) => {
+    if (/troop/i.test(u.type)) return BLUE;
+    if (/pack/i.test(u.type)) return GOLD;
+    if (/crew/i.test(u.type)) return GREEN;
+    if (/ship/i.test(u.type)) return '#0ea5e9';
+    return NAVY;
+  };
+  charts.push(new Chart(document.getElementById('unitBar'), {
+    type: 'bar',
+    data: {
+      labels: s.unitList.map(u => u.unit),
+      datasets: [{
+        label: 'Adults',
+        data: s.unitList.map(u => u.total),
+        backgroundColor: s.unitList.map(unitColor),
+        borderRadius: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'Adults' }, ticks: { precision: 0 } },
+        x: { ticks: { autoSkip: false, maxRotation: 50, minRotation: 35, font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  }));
+
+  // 5) Aging stacked bar
+  const stackDatasets = [
+    { label: '≤ 60 days',    data: s.unitList.map(u => u.b60),  backgroundColor: RED },
+    { label: '61-180 days',  data: s.unitList.map(u => u.b180), backgroundColor: GOLD },
+    { label: '181-365 days', data: s.unitList.map(u => u.b365), backgroundColor: GREEN }
+  ];
+  if (s.exp.expired > 0) {
+    stackDatasets.unshift({ label: 'Expired', data: s.unitList.map(u => u.bExpired), backgroundColor: '#7f1d1d' });
+  }
+  charts.push(new Chart(document.getElementById('agingStack'), {
+    type: 'bar',
+    data: { labels: s.unitList.map(u => u.unit), datasets: stackDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      onHover: (evt, els, chart) => {
+        chart.canvas.style.cursor = els.length ? 'pointer' : 'default';
+        if (els.length) {
+          const idx = els[0].index;
+          const unit = s.unitList[idx];
+          if (unit) renderHoverPanel(unit);
+        }
+      },
+      plugins: {
+        legend: { position: 'top', labels: { font: { size: 11 }, boxWidth: 14 } },
+        tooltip: { mode: 'index', intersect: false }
+      },
+      scales: {
+        x: { stacked: true, ticks: { autoSkip: false, maxRotation: 50, minRotation: 35, font: { size: 10 } }, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Adults' }, ticks: { precision: 0 } }
+      }
+    }
+  }));
+}
+
+// ========== LEADERSHIP MESSAGE TEMPLATES ==========
+const leadershipMessages = {
+  scoutmasters: () => `Subject: SYT Currency — Action Items for Scoutmasters
+
+Hello Scoutmasters,
+
+Please take a few minutes this week to review your Troop's Safeguarding Youth Training (SYT) status:
+
+1. Identify any registered adults whose SYT expires within the next 60 days
+2. Send them a reminder to renew at my.scouting.org/training (takes ~90 minutes online)
+3. Follow up with anyone whose certification has already lapsed — they cannot continue serving until renewed
+
+Adults who let their SYT lapse must stop participating in unit activities until they renew, so staying ahead of expirations protects both the youth we serve and our unit's good standing.
+
+If you'd like a per-Troop expiration roster, just reply and I'll send one over.
+
+Thank you for your leadership,
+[Your name]`,
+
+  troopChairs: () => `Subject: SYT Currency — Action Items for Troop Committee Chairs
+
+Hello Committee Chairs,
+
+As Committee Chair, you play an important role in keeping your Troop's adult roster compliant with Safeguarding Youth Training (SYT). Please:
+
+1. Review the SYT expiration roster for your Troop
+2. Coordinate with your Scoutmaster to identify leaders whose SYT expires within the next 60 days
+3. Help drive renewals — anyone with lapsed SYT cannot serve as a registered adult until they complete it
+
+Renewals are completed online at my.scouting.org/training and take about 90 minutes.
+
+If you need a per-Troop expiration roster, just reply.
+
+Thank you for your service,
+[Your name]`,
+
+  cubmasters: () => `Subject: SYT Currency — Action Items for Cubmasters
+
+Hello Cubmasters,
+
+Please take a few minutes to review your Pack's Safeguarding Youth Training (SYT) status:
+
+1. Identify any registered adults whose SYT expires within the next 60 days
+2. Send them a reminder to renew at my.scouting.org/training
+3. Follow up with anyone whose certification has lapsed — they can't continue serving until renewed
+
+Keeping SYT current protects our Cub Scouts and keeps our Pack in good standing. If you'd like a per-Pack expiration roster, just reply.
+
+Thank you for your leadership,
+[Your name]`,
+
+  packChairs: () => `Subject: SYT Currency — Action Items for Pack Committee Chairs
+
+Hello Committee Chairs,
+
+As Pack Committee Chair, please help us keep our Pack's adult roster compliant with Safeguarding Youth Training (SYT):
+
+1. Review the SYT expiration roster for your Pack
+2. Coordinate with your Cubmaster to flag adults whose SYT expires within 60 days
+3. Drive renewals — adults with lapsed SYT cannot continue serving in their volunteer role
+
+Renewals are completed online at my.scouting.org/training and take about 90 minutes.
+
+Reply if you'd like a roster of your Pack's upcoming expirations.
+
+Thank you for your service,
+[Your name]`
+};
+
+const groupLabels = {
+  scoutmasters: { name: 'Scoutmasters',           cls: 'troop' },
+  troopChairs:  { name: 'Troop Committee Chairs', cls: 'troop' },
+  cubmasters:   { name: 'Cubmasters',             cls: 'pack'  },
+  packChairs:   { name: 'Pack Committee Chairs',  cls: 'pack'  }
+};
+
+// ========== MESSAGE TEMPLATES ==========
+const messageTemplates = {
+  bExpired: (unit) => `Subject: URGENT — Your SYT certification has expired
+
+Hello,
+
+Our records show your Safeguarding Youth Training (SYT) certification has expired. To remain in good standing as a registered adult with ${unit}, please complete SYT renewal immediately at my.scouting.org/training.
+
+Adults whose SYT has lapsed cannot continue serving in their volunteer role until renewed. Please prioritize this today.
+
+If you have any questions or need help with the renewal process, reply to this email.
+
+Thank you,
+[Your name]`,
+
+  b60: (unit) => `Subject: Action needed — Your SYT certification expires within 60 days
+
+Hello,
+
+Our records show your Safeguarding Youth Training (SYT) certification is set to expire within the next 60 days. Please renew it at my.scouting.org/training before your expiration date.
+
+Keeping SYT current is required to remain a registered adult with ${unit}. The renewal can be completed online and takes roughly 90 minutes.
+
+If you have already renewed, please disregard — it may take a few days for our records to update.
+
+Thank you for your service,
+[Your name]`,
+
+  b180: (unit) => `Subject: Heads up — SYT renewal coming due in the next few months
+
+Hello,
+
+This is a friendly reminder that your Safeguarding Youth Training (SYT) certification will expire within the next 2 to 6 months. Renewing early is the best way to avoid any lapse in your registration with ${unit}.
+
+You can renew anytime at my.scouting.org/training. The renewal takes about 90 minutes and can be completed online.
+
+Thank you,
+[Your name]`,
+
+  b365: (unit) => `Subject: Reminder — SYT renewal scheduled later this year
+
+Hello,
+
+This is a heads up that your Safeguarding Youth Training (SYT) certification will come due for renewal later this year. No action is needed yet, but please mark your calendar.
+
+You can renew anytime at my.scouting.org/training when it's convenient.
+
+Thank you for your continued service to ${unit}!
+[Your name]`
+};
+
+// ========== HOVER PANEL ==========
+function renderHoverPanel(unit) {
+  document.getElementById('hoverUnitName').textContent = unit.unit;
+  document.getElementById('hoverHint').textContent = `${unit.total} adult${unit.total === 1 ? '' : 's'} — copy emails per bucket below`;
+
+  const buckets = [];
+  if (unit.bExpired > 0) {
+    buckets.push({ key: 'bExpired', label: 'Expired', count: unit.bExpired, people: unit.people.bExpired, cls: 'bExpired' });
+  }
+  buckets.push({ key: 'b60',  label: '≤ 60 days',     count: unit.b60,  people: unit.people.b60,  cls: 'b60'  });
+  buckets.push({ key: 'b180', label: '61-180 days',   count: unit.b180, people: unit.people.b180, cls: 'b180' });
+  buckets.push({ key: 'b365', label: '181-365 days',  count: unit.b365, people: unit.people.b365, cls: 'b365' });
+
+  const html = buckets.map(b => {
+    const emails = b.people.map(p => p.email).filter(Boolean);
+    const list = b.people.length
+      ? '<ul class="people">' + b.people.map(p => `
+          <li>
+            <div class="name">${escapeHtml(p.first)} ${escapeHtml(p.last)}</div>
+            ${p.email ? `<div class="email">${escapeHtml(p.email)}</div>` : '<div class="email" style="font-style:italic;">no email on file</div>'}
+          </li>`).join('') + '</ul>'
+      : '<div class="empty">No one in this bucket</div>';
+    return `
+      <div class="hover-bucket ${b.cls}" data-bucket="${b.key}">
+        <div class="head">
+          <span>${b.label} <span class="count">(${b.count})</span></span>
+          <div class="btn-row">
+            <button class="copy-btn" data-emails="${escapeAttr(emails.join(', '))}" ${emails.length === 0 ? 'disabled' : ''}>
+              ${emails.length === 0 ? 'No emails' : 'Copy emails?'}
+            </button>
+            <button class="msg-btn" data-bucket="${b.key}" title="Copy a pre-written message body to paste into the email">Copy message?</button>
+          </div>
+        </div>
+        ${list}
+      </div>`;
+  }).join('');
+
+  const wrap = document.getElementById('hoverBuckets');
+  wrap.innerHTML = html;
+
+  function flashCopied(btn, finalLabel) {
+    btn.classList.add('copied');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.textContent = finalLabel;
+    }, 1500);
+  }
+
+  function copyText(text, btn, finalLabel) {
+    return navigator.clipboard.writeText(text).then(() => flashCopied(btn, finalLabel)).catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); flashCopied(btn, finalLabel); }
+      catch (_) { btn.textContent = 'Copy failed'; }
+      document.body.removeChild(ta);
+    });
+  }
+
+  // Wire email copy buttons (and reveal the message button on success)
+  wrap.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const emails = btn.getAttribute('data-emails');
+      if (!emails) return;
+      copyText(emails, btn, 'Copy emails?').then(() => {
+        // Reveal the message button in the same bucket
+        const bucket = btn.closest('.hover-bucket');
+        const msgBtn = bucket && bucket.querySelector('.msg-btn');
+        if (msgBtn) msgBtn.classList.add('show');
+      });
+    });
+  });
+
+  // Wire message-template copy buttons
+  wrap.querySelectorAll('.msg-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const bucketKey = btn.getAttribute('data-bucket');
+      const tpl = messageTemplates[bucketKey];
+      if (!tpl) return;
+      const text = tpl(unit.unit);
+      copyText(text, btn, 'Copy message?');
+    });
+  });
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+</script>
+</body>
+</html>
